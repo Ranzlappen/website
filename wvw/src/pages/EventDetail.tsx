@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ErrorBox, GuildTag, LiveBadge, Notice, PageHeader, Skeleton, TeamChip } from '../components/ui';
 import { SquadJoin, TagIcon, useTagLabel } from '../components/CommanderTag';
 import { ReportButton } from '../components/ReportDialog';
+import { ShareButton } from '../components/ShareButton';
 import { TzPicker } from '../components/TzPicker';
 import { useDocumentTitle, useEventIndex, useMatches, useMyTeamIndex, useNow, useTeamNames } from '../lib/hooks';
 import { fmtRange, relative } from '../lib/format';
@@ -148,6 +149,7 @@ export default function EventDetail() {
       <div>
         <PageHeader
           title={e.title}
+          actions={<ShareButton kind="e" id={e.id} title={e.guildTag ? `[${e.guildTag}] ${e.title}` : e.title} teamOnly={e.audience === 'team'} />}
           sub={
             <span className="flex flex-wrap items-center gap-2">
               <span className="chip" title={tagLabel(e.tag)}>

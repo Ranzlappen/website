@@ -17,6 +17,15 @@ export function siteUrl(path = ''): string {
   return `${window.location.origin}${BASE}${path.replace(/^\//, '')}`;
 }
 
+/**
+ * Share link with a rich preview (Discord, WhatsApp, Slack, X …): the
+ * `wvw-share` function serves the raid's / guild's Open Graph tags to preview
+ * bots and forwards people to the hub page (polyvote/functions/src/wvw/share.ts).
+ */
+export function shareUrl(kind: 'e' | 'g', id: string): string {
+  return `${FUNCTIONS_ORIGIN}/wvw-share/${kind}/${encodeURIComponent(id)}`;
+}
+
 export function icalUrl(params: Record<string, string | number | null | undefined>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') q.set(k, String(v));

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { KOFI_URL } from '../config';
+import { RouteMeta } from './RouteMeta';
 import { usePublicConfig } from '../lib/hooks';
 import { isAdmin, isMod, isVerified, useStore } from '../store';
 
@@ -96,6 +97,7 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <RouteMeta />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 btn btn-gold">
         {t('Skip to content')}
       </a>

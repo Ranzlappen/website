@@ -298,6 +298,8 @@ $0.03 per 100K reads and $0.09 per 100K writes. Functions include 2M invocations
 | sign-in / re-check | per member action | 3–4 | a few; directory docs of the member's guilds only when name, tag, team or leader status changed |
 | browser | while a page is open | none | each page reads a handful of single docs; an open tab pays ~1 read per change of a doc it shows (`matches` ≈ every 5 min) — no collection queries except a guild's recent runs |
 | iCal feed | each calendar-app poll | none | ≤ 2 reads, cached 5 min per function instance |
+| wvwhub.de build | nightly + on deploy | none | ~5 reads (guild + raid indexes, config) + 1 per pre-rendered leader-verified/recruiting guild |
+| share links (`wvw-share`) | each preview fetch / click | none | 1 read (+ cached settings); `maxInstances: 3` caps abuse |
 
 Measured against a live snapshot (weekday morning, both regions: ~100 standing claims and ~260 objective flips per hour; prime time is
 2–3× busier) this is roughly **3–6K writes/day** (most of it the per-guild activity counters) — down from ~14K before the claim log,
@@ -306,6 +308,54 @@ held counts and samples were trimmed — and a few thousand server reads a day i
 Recommended one-time safety nets (Google Cloud console / Firebase CLI, nothing in code): a **budget alert** on the billing account (e.g.
 €5/month with e-mail at 50/90/100 %), and a cleanup policy for old function container images, which otherwise pile up in Artifact
 Registry with every deploy — `firebase functions:artifacts:setpolicy` (Firebase CLI ≥ 14; `--days N` to change the retention).
+
+## Search engines & link previews (SEO)
+
+GitHub Pages only knows files, so a single-page app's deep links normally go through the `404.html` fallback — served with **HTTP 404**,
+which search engines drop. The build fixes that (`scripts/seo-plugin.ts`, a Vite plugin; data in `src/lib/seo.ts`, pure helpers in
+`src/lib/seoBuild.ts`):
+
+- **One real HTML file per public route** — `index.html`, `calendar.html`, `matchups.html`, `guilds/index.html`, `about.html`,
+  `rules.html`, `privacy.html`, `legal.html` (+ `account`/`my-raids`/`feedback`/`mod` as `noindex`). Pages serves `/calendar` from
+  `calendar.html` with **200**; `/guilds` 301-redirects to `/guilds/` (it has child pages). Raids/runs/unknown paths still use the SPA
+  fallback (`404.html`, `noindex`) — they're short-lived and not meant for search.
+- Each file gets its own **title** (same pattern the app shows in English), **meta description**, **canonical URL** (always
+  `https://wvwhub.de/…` — the `ranzlappen.com/wvw/` copy defers to it), **Open Graph / Twitter card** tags with the preview image
+  `public/og-image.jpg`, and a short **static body** (heading, intro, links) inside `#root` for crawlers without JavaScript and link
+  previews. With JavaScript that body is hidden and React replaces it. The home page carries `WebSite` JSON-LD.
+- **Domain-root builds only** (`WVW_BASE=/`, i.e. wvwhub.de): `robots.txt`, `sitemap.xml` and **pre-rendered guild pages**
+  (`guilds/<id>.html`) for every guild that is leader-verified, recruiting or has raids scheduled, plus the 100 most active per region
+  (`pickGuilds`, ≥ 50 claims in 4 weeks) — read from the public Firestore docs at build time (2 index reads + one batched read of the
+  leaders' profiles; the nightly rebuild keeps them fresh). Not every guild: thousands of near-empty pages would read as thin
+  auto-generated content. A fetch failure never fails the build. `WVW_SEO_FETCH=0` skips it; `WVW_SITE_URL` overrides the domain.
+- At runtime `components/RouteMeta.tsx` keeps canonical, description and `robots` right on client-side navigation; guild pages use the
+  leader's own text as description (`useMetaDescription`).
+- Only the active language's dictionary is downloaded (`i18n/translate.ts` `loadDict`; ~62 kB each), which cut the main bundle by ~22 %.
+- PNG icons (`icon-192/512.png`, `apple-touch-icon.png` for iOS home screens) and the preview card are rendered by
+  `npm run build:og` (Playwright + Chromium, from `public/favicon.svg` and `scripts/og-card.html`).
+
+Lighthouse (local build served gzipped like Pages, simulated slow 4G): **SEO 100**, performance ~93 on the home page.
+
+### Rich link previews (Share)
+
+Discord, WhatsApp, Slack, X & co. read Open Graph tags from a page's raw HTML — they don't run JavaScript. Two paths make raid and guild
+links unfurl with real details:
+
+- **Share button** (raid + guild pages, `components/ShareButton.tsx`) copies `…cloudfunctions.net/wvw-share/e/<raidId>` (or `/g/<guildId>`;
+  phones get the share sheet). The **`wvw-share`** function (`polyvote/functions/src/wvw/share.ts`) answers with the raid's title, a
+  description (when — local time **and** UTC —, type, map, who can join, guild, team, commander tag, languages), the **map as thumbnail**
+  and the **commander-tag colour as the embed accent** (`theme-color`), then forwards people to `wvwhub.de/events/<id>` instantly. Works
+  the moment a raid is posted. **Public tier only**: team-only, hidden, on-hold and unknown raids (and suspended guilds) all get the same
+  generic hub preview — no hint whether they exist — while the link still forwards. One document read per request.
+- **Address-bar links**: the wvwhub.de build also writes `events/<id>.html` for every public scheduled raid (`raidMeta`, `noindex`, no
+  "next date" since it is rebuilt daily), so links to existing raids unfurl too — and return 200 instead of the SPA 404.
+
+The preview text comes from **`shared/preview.ts`** (mirrored), used by both the function and the build. The share links live on the
+functions domain; a shorter one (e.g. `go.wvwhub.de` via Firebase Hosting rewriting to `wvw-share`) is possible later.
+
+**Off-site steps (not code):** add `wvwhub.de` as a **domain property in Google Search Console** (DNS TXT record) and submit
+`https://wvwhub.de/sitemap.xml`; import it into **Bing Webmaster Tools**; make `www.wvwhub.de` resolve (`CNAME www →
+ranzlappen.github.io`, see *Custom domain*); get linked from the community (GW2 wiki's third-party tools, guild Discords, r/Guildwars2).
 
 ## Develop
 
@@ -320,7 +370,7 @@ npm run build        # WVW_BASE=/ npm run build → for a future custom-domain r
 
 Server code: `cd polyvote/functions && npm test` (unit tests in `src/wvw/__tests__/`).
 
-**Shared files**: `wvw/src/shared/{teams,constants,time,types,csv}.ts` ⇄ `polyvote/functions/src/wvw/shared/*` must stay identical apart from
+**Shared files**: `wvw/src/shared/{teams,constants,time,types,csv,preview}.ts` ⇄ `polyvote/functions/src/wvw/shared/*` must stay identical apart from
 the "MIRRORED FILE" header line — `npm test` fails otherwise. Edit one, copy to the other.
 
 **Adding an option** (event type, language, playstyle, report reason): add it to `shared/constants.ts` in both copies — server validation
@@ -332,7 +382,8 @@ The build is base-agnostic (`WVW_BASE`, router basename from `import.meta.env.BA
 **one custom domain per repository** and this repo's is `ranzlappen.com`, so the hub's own domain is a **second, tiny repo** that only
 holds a workflow — the template is [`deploy/standalone-pages.yml`](./deploy/standalone-pages.yml). No secrets, no copy of the code: it checks
 out this (public) repo, builds `wvw/` for whatever path Pages serves that repo at (`actions/configure-pages` → `base_path`: `/<repo>/`
-without a custom domain, `/` with one), copies `index.html` → `404.html` (SPA deep links) and deploys to that repo's Pages.
+without a custom domain, `/` with one) — the build writes one HTML file per public route plus a `404.html` SPA fallback (see *Search
+engines & link previews*) — and deploys to that repo's Pages.
 
 1. GitHub → **New repository** (e.g. `wvw`, public) → add the template under `.github/workflows/` (any file name).
 2. That repo → **Settings → Pages** → Source **GitHub Actions**. Without this the run fails at *configure-pages* ("Get Pages site failed").

@@ -31,6 +31,8 @@ on:
       - 'wvw/.gitignore'
       - 'wvw/scripts/build-maps.py'
       - 'wvw/scripts/build-tags.py'
+      - 'wvw/scripts/build-og.mjs'
+      - 'wvw/scripts/og-card.html'
       - 'wvw/deploy/**'
       # Firebase resources (deployed by firebase-deploy.yml, not bundled into the site)
       - 'polyvote/.firebaserc'
