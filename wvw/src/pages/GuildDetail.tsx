@@ -4,6 +4,8 @@ import { ChipToggle, Empty, ErrorBox, PageHeader, Section, Skeleton, Stat, TeamC
 import { EventCard, RunCard } from '../components/EventCard';
 import { ReportButton } from '../components/ReportDialog';
 import { useDocumentTitle, useGuild, useGuildRuns, useHeld, useNow, useVisibleEvents } from '../lib/hooks';
+import { useMetaDescription } from '../lib/head';
+import { clip } from '../lib/seoBuild';
 import { relative } from '../lib/format';
 import { call, errorMessage } from '../firebase';
 import { SubscribeDialog } from '../components/SubscribeDialog';
@@ -181,6 +183,16 @@ export default function GuildDetail() {
   const events = useVisibleEvents(region);
   const now = useNow(3600_000);
   useDocumentTitle(g ? `[${g.tag}] ${g.name}` : t('Guild'));
+  // Search snippet: the leader's own words, else what we know (English, like the build-time page).
+  useMetaDescription(
+    g?.name
+      ? clip(
+          g.profile?.description?.trim()
+            ? `[${g.tag}] ${g.name}: ${g.profile.description}`
+            : `[${g.tag}] ${g.name} — Guild Wars 2 World vs. World guild${g.region ? ` (${g.region.toUpperCase()})` : ''}. Team, activity, recruiting and raid schedule on WvW Hub.`,
+        )
+      : null,
+  );
 
   const upcoming = useMemo(() => events.events.filter((e) => e.guildId === id && e.status === 'scheduled'), [events.events, id]);
   const myGuild = member?.guilds.find((x) => x.id === id);

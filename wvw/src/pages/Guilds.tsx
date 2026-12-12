@@ -13,7 +13,7 @@ type Sort = 'activity' | 'held' | 'tag' | 'upcoming';
 
 export default function Guilds() {
   const t = useT();
-  useDocumentTitle(t('Guilds'));
+  useDocumentTitle(t('Guild directory'));
   const member = useStore((s) => s.member);
   const names = useTeamNames();
   const [region, setRegion] = useState<Region>(member?.region ?? 'eu');
