@@ -10,9 +10,11 @@
  * body for crawlers without JavaScript.
  *
  * Domain-root builds only (base "/", i.e. wvwhub.de — not the ranzlappen.com/wvw/
- * copy, which defers to it via canonical): robots.txt, sitemap.xml and
- * pre-rendered pages for engaged + most active guilds, read from the public
- * Firestore docs at build time (the nightly rebuild keeps them fresh).
+ * copy, which defers to it via canonical): robots.txt, sitemap.xml,
+ * pre-rendered pages for engaged + most active guilds, and `events/<id>.html`
+ * for every public scheduled raid (link previews of address-bar URLs; noindex),
+ * read from the public Firestore docs at build time (the nightly rebuild keeps
+ * them fresh; the app's Share button covers raids posted in between).
  * Network trouble never fails the build — guild pages are just skipped.
  * WVW_SEO_FETCH=0 skips the fetch, WVW_SITE_URL overrides the canonical origin.
  */
@@ -24,6 +26,7 @@ import {
   decodeFields,
   guildMeta,
   pickGuilds,
+  raidMeta,
   renderPage,
   robotsTxt,
   routeMeta,
@@ -31,7 +34,7 @@ import {
   sitemapXml,
   type PageMeta,
 } from '../src/lib/seoBuild.ts';
-import type { GuildIndexRow, GuildProfile } from '../src/shared/types';
+import type { GuildIndexRow, GuildProfile, PublicEvent } from '../src/shared/types';
 
 const PROJECT = 'proven-concept-436717-q3';
 const DOCS = `projects/${PROJECT}/databases/(default)/documents`;
@@ -87,6 +90,20 @@ async function guildPages(): Promise<PageMeta[]> {
   return picks.map(([g, region]) => guildMeta(g, region, profiles.get(g.id) ?? null, teamNames));
 }
 
+/** Pages for public, scheduled raids (team-only raids are never in the public index). */
+async function raidPages(): Promise<PageMeta[]> {
+  const [config, eu, na] = await Promise.all([
+    publicDoc('wvwPublic/config').catch(() => null),
+    publicDoc('wvwPublic/events_eu'),
+    publicDoc('wvwPublic/events_na'),
+  ]);
+  const teamNames = ((config?.teamNames as Record<string, string> | undefined) ?? {}) as Record<string, string>;
+  const now = Date.now();
+  return [...((eu?.events ?? []) as PublicEvent[]), ...((na?.events ?? []) as PublicEvent[])]
+    .map((e) => (e?.id && /^[A-Za-z0-9-]{6,64}$/.test(e.id) ? raidMeta(e, now, teamNames) : null))
+    .filter((m): m is PageMeta => !!m);
+}
+
 export function seoPlugin(): Plugin {
   let config: ResolvedConfig;
   return {
@@ -128,10 +145,19 @@ export function seoPlugin(): Plugin {
           }
         }
         for (const g of guilds) await write(routeFile(g.path), renderPage(template, g, o));
+        let raids: PageMeta[] = [];
+        if (process.env.WVW_SEO_FETCH !== '0') {
+          try {
+            raids = await raidPages();
+          } catch (e) {
+            config.logger.warn(`[seo] raid pages skipped: ${String(e)}`);
+          }
+        }
+        for (const r of raids) await write(routeFile(r.path), renderPage(template, r, o));
         const today = new Date().toISOString().slice(0, 10);
         await write('sitemap.xml', sitemapXml([...routeSitemapEntries(today), ...guilds.map((g) => ({ path: g.path }))], site));
         await write('robots.txt', robotsTxt(site));
-        config.logger.info(`[seo] ${ROUTES.length} route pages, ${guilds.length} guild pages, sitemap.xml + robots.txt`);
+        config.logger.info(`[seo] ${ROUTES.length} route pages, ${guilds.length} guild pages, ${raids.length} raid pages, sitemap.xml + robots.txt`);
       },
     },
   };

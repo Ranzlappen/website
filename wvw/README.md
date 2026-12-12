@@ -298,7 +298,8 @@ $0.03 per 100K reads and $0.09 per 100K writes. Functions include 2M invocations
 | sign-in / re-check | per member action | 3–4 | a few; directory docs of the member's guilds only when name, tag, team or leader status changed |
 | browser | while a page is open | none | each page reads a handful of single docs; an open tab pays ~1 read per change of a doc it shows (`matches` ≈ every 5 min) — no collection queries except a guild's recent runs |
 | iCal feed | each calendar-app poll | none | ≤ 2 reads, cached 5 min per function instance |
-| wvwhub.de build | nightly + on deploy | none | ~3 reads (guild indexes + config) + 1 per pre-rendered leader-verified/recruiting guild |
+| wvwhub.de build | nightly + on deploy | none | ~5 reads (guild + raid indexes, config) + 1 per pre-rendered leader-verified/recruiting guild |
+| share links (`wvw-share`) | each preview fetch / click | none | 1 read (+ cached settings); `maxInstances: 3` caps abuse |
 
 Measured against a live snapshot (weekday morning, both regions: ~100 standing claims and ~260 objective flips per hour; prime time is
 2–3× busier) this is roughly **3–6K writes/day** (most of it the per-guild activity counters) — down from ~14K before the claim log,
@@ -335,6 +336,23 @@ which search engines drop. The build fixes that (`scripts/seo-plugin.ts`, a Vite
 
 Lighthouse (local build served gzipped like Pages, simulated slow 4G): **SEO 100**, performance ~93 on the home page.
 
+### Rich link previews (Share)
+
+Discord, WhatsApp, Slack, X & co. read Open Graph tags from a page's raw HTML — they don't run JavaScript. Two paths make raid and guild
+links unfurl with real details:
+
+- **Share button** (raid + guild pages, `components/ShareButton.tsx`) copies `…cloudfunctions.net/wvw-share/e/<raidId>` (or `/g/<guildId>`;
+  phones get the share sheet). The **`wvw-share`** function (`polyvote/functions/src/wvw/share.ts`) answers with the raid's title, a
+  description (when — local time **and** UTC —, type, map, who can join, guild, team, commander tag, languages), the **map as thumbnail**
+  and the **commander-tag colour as the embed accent** (`theme-color`), then forwards people to `wvwhub.de/events/<id>` instantly. Works
+  the moment a raid is posted. **Public tier only**: team-only, hidden, on-hold and unknown raids (and suspended guilds) all get the same
+  generic hub preview — no hint whether they exist — while the link still forwards. One document read per request.
+- **Address-bar links**: the wvwhub.de build also writes `events/<id>.html` for every public scheduled raid (`raidMeta`, `noindex`, no
+  "next date" since it is rebuilt daily), so links to existing raids unfurl too — and return 200 instead of the SPA 404.
+
+The preview text comes from **`shared/preview.ts`** (mirrored), used by both the function and the build. The share links live on the
+functions domain; a shorter one (e.g. `go.wvwhub.de` via Firebase Hosting rewriting to `wvw-share`) is possible later.
+
 **Off-site steps (not code):** add `wvwhub.de` as a **domain property in Google Search Console** (DNS TXT record) and submit
 `https://wvwhub.de/sitemap.xml`; import it into **Bing Webmaster Tools**; make `www.wvwhub.de` resolve (`CNAME www →
 ranzlappen.github.io`, see *Custom domain*); get linked from the community (GW2 wiki's third-party tools, guild Discords, r/Guildwars2).
@@ -352,7 +370,7 @@ npm run build        # WVW_BASE=/ npm run build → for a future custom-domain r
 
 Server code: `cd polyvote/functions && npm test` (unit tests in `src/wvw/__tests__/`).
 
-**Shared files**: `wvw/src/shared/{teams,constants,time,types,csv}.ts` ⇄ `polyvote/functions/src/wvw/shared/*` must stay identical apart from
+**Shared files**: `wvw/src/shared/{teams,constants,time,types,csv,preview}.ts` ⇄ `polyvote/functions/src/wvw/shared/*` must stay identical apart from
 the "MIRRORED FILE" header line — `npm test` fails otherwise. Edit one, copy to the other.
 
 **Adding an option** (event type, language, playstyle, report reason): add it to `shared/constants.ts` in both copies — server validation

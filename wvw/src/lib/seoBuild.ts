@@ -1,29 +1,19 @@
 /**
  * Pure helpers for the build-time SEO step (`scripts/seo-plugin.ts`): HTML
  * head/body rewriting, robots.txt, sitemap.xml, Firestore REST decoding and
- * the guild pages. No Node or browser APIs here so the tests can cover it.
+ * the guild + raid pages. No Node or browser APIs here so the tests can cover it.
  */
-import { LANGUAGES, PLAYSTYLES, labelOf } from '../shared/constants.ts';
-import { teamName } from '../shared/teams.ts';
-import type { GuildIndexRow, GuildProfile } from '../shared/types';
+import { clip, guildFacts, raidPreview } from '../shared/preview.ts';
+import type { GuildIndexRow, GuildProfile, PublicEvent } from '../shared/types';
 import { HOME_TITLE, OG_IMAGE, ROUTES, SITE_NAME, TITLE_SUFFIX, canonicalUrl, guildPath, type RouteSeo } from './seo.ts';
+
+export { clip };
 
 export const SEO_START = '<!-- seo:start -->';
 export const SEO_END = '<!-- seo:end -->';
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-/** Trim to ≤ max characters (meta descriptions): at a sentence end when one is close, else on a word boundary. */
-export function clip(s: string, max = 158): string {
-  const one = s.replace(/\s+/g, ' ').trim();
-  if (one.length <= max) return one;
-  const head = one.slice(0, max);
-  const sentence = head.lastIndexOf('. ');
-  if (sentence >= max * 0.6) return head.slice(0, sentence + 1);
-  const word = head.slice(0, max - 1).lastIndexOf(' ');
-  return `${head.slice(0, word > 0 ? word : max - 1).replace(/[\s,.;:—-]+$/, '')}…`;
 }
 
 export interface PageMeta {
@@ -37,6 +27,10 @@ export interface PageMeta {
   /** Extra static body HTML (already escaped). */
   bodyHtml?: string;
   jsonLd?: object | null;
+  /** Preview image relative to the site root (default: the 1200×630 card) + its card type. */
+  image?: string;
+  imageAlt?: string;
+  card?: 'summary' | 'summary_large_image';
 }
 
 export interface SiteOptions {
@@ -49,7 +43,8 @@ export interface SiteOptions {
 /** Everything between the seo markers in index.html. */
 export function headTags(m: PageMeta, o: SiteOptions): string {
   const url = m.path ? canonicalUrl(m.path, o.site) : '';
-  const image = canonicalUrl(`/${OG_IMAGE}`, o.site);
+  const image = canonicalUrl(`/${m.image ?? OG_IMAGE}`, o.site);
+  const card = !m.image || m.image === OG_IMAGE;
   const lines = [
     `<title>${escapeHtml(m.title)}</title>`,
     `<meta name="description" content="${escapeHtml(m.description)}" />`,
@@ -61,10 +56,10 @@ export function headTags(m: PageMeta, o: SiteOptions): string {
     `<meta property="og:description" content="${escapeHtml(m.description)}" />`,
     url ? `<meta property="og:url" content="${escapeHtml(url)}" />` : '',
     `<meta property="og:image" content="${escapeHtml(image)}" />`,
-    '<meta property="og:image:width" content="1200" />',
-    '<meta property="og:image:height" content="630" />',
-    `<meta property="og:image:alt" content="${SITE_NAME} — Guild Wars 2 WvW raid calendar" />`,
-    '<meta name="twitter:card" content="summary_large_image" />',
+    card ? '<meta property="og:image:width" content="1200" />' : '',
+    card ? '<meta property="og:image:height" content="630" />' : '',
+    `<meta property="og:image:alt" content="${escapeHtml(m.imageAlt ?? `${SITE_NAME} — Guild Wars 2 WvW raid calendar`)}" />`,
+    `<meta name="twitter:card" content="${m.card ?? 'summary_large_image'}" />`,
     m.jsonLd ? `<script type="application/ld+json">${JSON.stringify(m.jsonLd).replace(/</g, '\\u003c')}</script>` : '',
   ];
   return lines.filter(Boolean).join('\n    ');
@@ -209,27 +204,14 @@ export function pickGuilds(rows: GuildIndexRow[], top = TOP_ACTIVE_PER_REGION, m
   return [...engaged, ...active].filter((g) => !seen.has(g.id) && !!seen.add(g.id) && !!g.name && !!g.tag);
 }
 
-const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? ''));
-
 export function guildMeta(
   g: GuildIndexRow,
   region: 'eu' | 'na',
   profile: GuildProfile | null,
   teamNames: Record<string, string>,
 ): PageMeta {
-  const team = g.teamId ? teamName(g.teamId, teamNames) : null;
-  const where = `${region.toUpperCase()}${team ? ` · ${team}` : ''}`;
-  const langs = (profile?.languages ?? g.languages ?? []).map((l) => labelOf(LANGUAGES, l));
-  const styles = (profile?.playstyles ?? g.playstyles ?? []).map((p) => labelOf(PLAYSTYLES, p).toLowerCase());
-  const recruiting = !!(profile?.recruiting ?? g.recruiting);
-  const facts = [
-    `Guild Wars 2 World vs. World guild in ${region === 'eu' ? 'Europe' : 'North America'}${team ? `, currently on ${team}` : ''}.`,
-    g.claims4w > 0 ? `Claimed ${g.claims4w} objectives in the last four weeks.` : '',
-    styles.length ? `Plays ${list(styles)}.` : '',
-    langs.length ? `Languages: ${list(langs)}.` : '',
-    recruiting ? 'Recruiting.' : '',
-    g.upcoming > 0 ? `${g.upcoming} raid${g.upcoming === 1 ? '' : 's'} scheduled on WvW Hub.` : '',
-  ].filter(Boolean);
+  const facts = guildFacts({ ...g, region, profile }, teamNames);
+  const where = region.toUpperCase();
   const about = profile?.description?.trim() ?? '';
   const description = clip(
     about ? `[${g.tag}] ${g.name} (${where}): ${about}` : `[${g.tag}] ${g.name} — ${facts.join(' ')} Team, activity and raid schedule on WvW Hub.`,
@@ -242,5 +224,29 @@ export function guildMeta(
     h1: `[${g.tag}] ${g.name}`,
     intro: facts,
     bodyHtml: about ? `<h2>About the guild</h2>\n<p>${escapeHtml(about).replace(/\n+/g, '<br />')}</p>` : '',
+  };
+}
+
+// ── Raid pages ───────────────────────────────────────────────────────────
+
+/**
+ * A public raid's page (`events/<id>.html`): makes address-bar links unfurl in
+ * Discord & co. once the nightly build has run (the Share button covers brand-
+ * new raids). `noindex` — raids are short-lived. Team-only raids never get one.
+ */
+export function raidMeta(e: PublicEvent, now: number, teamNames: Record<string, string>): PageMeta | null {
+  if (e.audience === 'team' || e.status !== 'scheduled') return null;
+  // No "next date": the file is rebuilt once a day.
+  const p = raidPreview(e, now, teamNames, false);
+  return {
+    path: `/events/${e.id}`,
+    title: `${p.title}${TITLE_SUFFIX}`,
+    description: p.description,
+    index: false,
+    h1: p.title,
+    intro: [p.description],
+    image: p.image,
+    imageAlt: p.imageAlt,
+    card: p.card,
   };
 }

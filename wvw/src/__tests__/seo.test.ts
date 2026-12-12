@@ -8,13 +8,14 @@ import {
   guildMeta,
   headTags,
   pickGuilds,
+  raidMeta,
   renderPage,
   robotsTxt,
   routeMeta,
   routeSitemapEntries,
   sitemapXml,
 } from '../lib/seoBuild';
-import type { GuildIndexRow } from '../shared/types';
+import type { GuildIndexRow, PublicEvent } from '../shared/types';
 
 const G = '48D16D19-D4C3-408E-AF62-53A58F83FE1F';
 const root = { base: '/', site: SITE_URL };
@@ -133,5 +134,36 @@ describe('guild pages', () => {
     expect(clip(s)).toBe(`${'a'.repeat(120)}.`);
     expect(clip('word '.repeat(50)).endsWith('…')).toBe(true);
     expect(clip('word '.repeat(50)).length).toBeLessThanOrEqual(158);
+  });
+});
+
+describe('raid pages (link previews)', () => {
+  const now = Date.parse('2026-11-04T12:00:00Z');
+  const ev = (p: Partial<PublicEvent> = {}): PublicEvent =>
+    ({
+      id: 'abc123def456', guildId: G, guildTag: 'AoD', guildName: 'Age Of Destiny', official: false, region: 'eu', teamId: 12008,
+      title: 'Reset night blob', type: 'zerg', map: 'red', audience: 'everyone', openness: 'open', languages: ['en'],
+      tag: { color: 'yellow', shape: 'commander' }, status: 'scheduled', liveRunId: null, createdAt: 0, updatedAt: 0,
+      schedule: { tz: 'Europe/Berlin', date: '2026-11-02', time: '20:00', durationMin: 120, repeat: 'weekly', days: [1], until: null },
+      ...p,
+    }) as PublicEvent;
+
+  it('writes a noindex page with the map as preview thumbnail and no stale "next" date', () => {
+    const m = raidMeta(ev(), now, {})!;
+    expect(routeFile(m.path)).toBe('events/abc123def456.html');
+    const html = renderPage(indexHtml, m, root);
+    expect(html).toContain('<title>[AoD] Reset night blob · WvW Hub</title>');
+    expect(html).toContain('noindex, follow');
+    expect(html).toContain('<meta property="og:image" content="https://wvwhub.de/maps/red.webp" />');
+    expect(html).toContain('<meta name="twitter:card" content="summary" />');
+    expect(html).not.toContain('og:image:width');
+    expect(m.description).toContain('Weekly on Mon');
+    expect(m.description).not.toContain('next');
+  });
+
+  it('never writes team-only, cancelled or suspended raids', () => {
+    expect(raidMeta(ev({ audience: 'team' }), now, {})).toBeNull();
+    expect(raidMeta(ev({ status: 'cancelled' }), now, {})).toBeNull();
+    expect(raidMeta(ev({ status: 'suspended' }), now, {})).toBeNull();
   });
 });

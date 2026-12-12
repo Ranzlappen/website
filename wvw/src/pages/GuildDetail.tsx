@@ -3,9 +3,10 @@ import { useParams } from 'react-router-dom';
 import { ChipToggle, Empty, ErrorBox, PageHeader, Section, Skeleton, Stat, TeamChip } from '../components/ui';
 import { EventCard, RunCard } from '../components/EventCard';
 import { ReportButton } from '../components/ReportDialog';
+import { ShareButton } from '../components/ShareButton';
 import { useDocumentTitle, useGuild, useGuildRuns, useHeld, useNow, useVisibleEvents } from '../lib/hooks';
 import { useMetaDescription } from '../lib/head';
-import { clip } from '../lib/seoBuild';
+import { clip } from '../shared/preview';
 import { relative } from '../lib/format';
 import { call, errorMessage } from '../firebase';
 import { SubscribeDialog } from '../components/SubscribeDialog';
@@ -221,6 +222,7 @@ export default function GuildDetail() {
         }
         actions={
           <>
+            <ShareButton kind="g" id={g.id} title={`[${g.tag}] ${g.name}`} />
             <button className="btn btn-sm" onClick={() => setSubscribe(true)}>
               📆 {t('Subscribe')}
             </button>
