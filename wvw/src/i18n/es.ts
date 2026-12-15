@@ -979,4 +979,10 @@ export const es: Record<string, string> = {
   "last used {when}": "último uso {when}",
   "this device": "este dispositivo",
   "“Delete my data” on the Account page removes your account, API key, remembered devices, check-ins, ratings and feedback and cancels your raids. Aggregated guild statistics stay. Objective claims (public game data) are only logged while a raid is live and purged after 30 days.": "«Eliminar mis datos» en la página de cuenta borra tu cuenta, tu clave API, tus dispositivos recordados, tus check-ins, tus valoraciones y tus opiniones y cancela tus raids. Las estadísticas agregadas de los clanes se mantienen. Las reclamaciones de objetivos (datos públicos del juego) solo se registran mientras un raid está en directo y se borran a los 30 días.",
+  // Share links (rich previews)
+  "Copy a link that shows a rich preview in Discord, WhatsApp and other apps": "Copiar un enlace que muestra una vista previa en Discord, WhatsApp y otras apps",
+  "Copy this link:": "Copia este enlace:",
+  "Link copied — paste it in Discord or any chat for a preview with time, map and tag.": "Enlace copiado — pégalo en Discord o en cualquier chat para ver una vista previa con hora, mapa y etiqueta.",
+  "Link copied. This raid is team-only, so the preview shows no details — your team still gets to the raid.": "Enlace copiado. Este raid es solo para el equipo, así que la vista previa no muestra detalles — tu equipo sigue llegando al raid.",
+  "Share": "Compartir",
 };

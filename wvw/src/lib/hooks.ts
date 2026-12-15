@@ -17,6 +17,7 @@ import type {
 } from '../shared/types';
 import { COLORS } from '../shared/types';
 import { isAdmin, isVerified, useStore } from '../store';
+import { HOME_TITLE, TITLE_SUFFIX } from './seo';
 import type { Region } from '../shared/teams';
 
 interface Entry<T> {
@@ -243,8 +244,9 @@ export function useGuildRuns(guildId: string | undefined, max = 10): PublicRun[]
   return runs;
 }
 
+/** Page title — same pattern as the build-time titles in lib/seo.ts. */
 export function useDocumentTitle(title: string) {
   useEffect(() => {
-    document.title = title ? `${title} · WvW Hub` : 'WvW Hub — Guild Wars 2 WvW raid calendar';
+    document.title = title ? title + TITLE_SUFFIX : HOME_TITLE;
   }, [title]);
 }

@@ -21,6 +21,7 @@ import {
 import type { MemberDoc } from './shared/types';
 import { browserTimeZone, setFormatLocale } from './lib/format';
 import { initialLang, LANG_KEY, type Lang } from './i18n/lang';
+import { loadDict } from './i18n/translate';
 import { isValidTimeZone } from './shared/time';
 
 export interface Toast {
@@ -106,9 +107,14 @@ export const useStore = create<State>((set, get) => ({
     } catch {
       /* ignore */
     }
-    setFormatLocale(lang);
-    document.documentElement.lang = lang;
-    set({ lang });
+    // Switch once the dictionary chunk is in (English shows meanwhile, never a mix).
+    void loadDict(lang)
+      .catch(() => {})
+      .then(() => {
+        setFormatLocale(lang);
+        document.documentElement.lang = lang;
+        set({ lang });
+      });
   },
   toast: (text, kind = 'info') => {
     const id = ++toastId;

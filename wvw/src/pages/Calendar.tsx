@@ -178,7 +178,7 @@ function DayView({ day, slots, tz, anchor, showTeam }: { day: number; slots: Slo
 
 export default function Calendar() {
   const t = useT();
-  useDocumentTitle(t('Calendar'));
+  useDocumentTitle(t('Raid calendar'));
   const member = useStore((s) => s.member);
   const tz = useStore((s) => s.displayTz);
   const names = useTeamNames();

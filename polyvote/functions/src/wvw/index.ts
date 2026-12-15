@@ -20,6 +20,7 @@ export { updateGuildProfile } from './guilds';
 export { createEvent, updateEvent, cancelEvent, getEventDetails, listMyEvents } from './events';
 export { report, modListReports, modResolveReport } from './reports';
 export { ical } from './ical';
+export { share } from './share';
 export { adminGetSettings, adminUpdateSettings, adminSetRole, adminListMods } from './admin';
 export { adminImportEvents } from './import';
 export {

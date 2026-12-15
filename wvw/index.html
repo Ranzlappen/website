@@ -3,21 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- seo:start -->
+    <!-- Per-route title, description, canonical + Open Graph tags are written here at build time
+         (scripts/seo-plugin.ts, data in src/lib/seo.ts); these are the dev-server defaults. -->
     <title>WvW Hub — Guild Wars 2 WvW raid calendar</title>
     <meta
       name="description"
-      content="Who's tagging tonight? The cross-guild Guild Wars 2 World vs. World raid calendar: verified commanders, every team, your time zone. Plus matchups, a guild directory and raid stats."
+      content="Who’s tagging tonight? The cross-guild Guild Wars 2 WvW raid calendar: verified commanders, every team, your time zone — plus live matchups and a guild directory."
     />
-    <meta property="og:title" content="WvW Hub — GW2 WvW raid calendar" />
-    <meta property="og:description" content="Every scheduled WvW raid on every team, verified via the GW2 API." />
-    <meta property="og:type" content="website" />
+    <!-- seo:end -->
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icon-192.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <meta name="theme-color" content="#0c1016" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="WvW Hub" />
+    <style>
+      /* Static page text for crawlers without JavaScript (written into #root at build time);
+         with JavaScript it stays hidden and React replaces it. */
+      .seo-shell { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1rem; color: #e6e9ef; font: 16px/1.6 Inter, system-ui, sans-serif; }
+      .seo-shell a { color: #e0b341; margin-right: 1rem; }
+      .seo-shell h1 { font-size: 1.8rem; line-height: 1.2; margin: 1.5rem 0 1rem; }
+      .seo-shell p { margin: 0 0 0.9rem; }
+      .seo-shell footer { margin-top: 2rem; font-size: 0.85rem; }
+      .js .seo-shell { display: none; }
+    </style>
+    <script>
+      document.documentElement.classList.add('js');
+    </script>
     <script>
       // SPA deep-link recovery: the site's root 404.html on GitHub Pages
       // stashes the path so a refresh on /wvw/events/... lands back on the

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { allKeys, extractKeys } from '../../scripts/i18n-keys.mjs';
-import { DICTS, translate } from '../i18n/translate';
+import { loadDict, translate } from '../i18n/translate';
+import { de } from '../i18n/de';
+import { es } from '../i18n/es';
+import { fr } from '../i18n/fr';
+import { it as itDict } from '../i18n/it';
+
+const DICTS = { de, fr, es, it: itDict };
 import {
   AUDIENCES,
   COMMUNITY_RULES,
@@ -71,7 +77,14 @@ describe('i18n', () => {
     });
   }
 
-  it('interpolates and falls back to English', () => {
+  it('loads a dictionary on demand', async () => {
+    expect(translate('de', 'Raid calendar')).toBe('Raid calendar');
+    await loadDict('de');
+    expect(translate('de', 'Raid calendar')).toBe('Raid-Kalender');
+  });
+
+  it('interpolates and falls back to English', async () => {
+    await loadDict('de');
     expect(translate('de', '{n} raids', { n: 3 })).toBe('3 Raids');
     expect(translate('en', '{n} raids', { n: 3 })).toBe('3 raids');
     expect(translate('de', 'Some brand-new string')).toBe('Some brand-new string');

@@ -73,7 +73,9 @@ jobs:
           npm ci
           npm run build
           # SPA deep links: Pages serves 404.html for unknown paths → the app boots and routes.
-          cp dist/index.html dist/404.html
+          # The build writes its own (noindex) 404.html and a real HTML file per public route
+          # (scripts/seo-plugin.ts); older builds didn't, hence the fallback.
+          test -f dist/404.html || cp dist/index.html dist/404.html
 
       - uses: actions/upload-pages-artifact@v5
         with:
